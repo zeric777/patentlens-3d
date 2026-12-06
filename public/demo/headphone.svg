@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" font-family="Helvetica, Arial, sans-serif">
+  <rect width="640" height="480" fill="#f7f8fa"/>
+  <g stroke="#e3e7ec" stroke-width="1"><path d="M0 40H640M0 80H640M0 120H640M0 160H640M0 200H640M0 240H640M0 280H640M0 320H640M0 360H640M0 400H640M0 440H640M40 0V480M80 0V480M120 0V480M160 0V480M200 0V480M240 0V480M280 0V480M320 0V480M360 0V480M400 0V480M440 0V480M480 0V480M520 0V480M560 0V480M600 0V480"/></g>
+  <!-- headband -->
+  <path d="M150 300 C150 110 490 110 490 300" fill="none" stroke="#2b3036" stroke-width="22" stroke-linecap="round"/>
+  <path d="M150 300 C150 110 490 110 490 300" fill="none" stroke="#3e464f" stroke-width="10" stroke-linecap="round"/>
+  <!-- headstrap -->
+  <path d="M190 250 C200 150 440 150 450 250" fill="none" stroke="#7c8794" stroke-width="14" stroke-linecap="round"/>
+  <!-- racks -->
+  <g stroke="#9aa5b1" stroke-width="3">
+    <path d="M168 200v100M472 200v100"/>
+    <path d="M168 205h8M168 215h8M168 225h8M168 235h8M168 245h8M168 255h8M168 265h8M168 275h8M168 285h8M168 295h8"/>
+    <path d="M472 205h-8M472 215h-8M472 225h-8M472 235h-8M472 245h-8M472 255h-8M472 265h-8M472 275h-8M472 285h-8M472 295h-8"/>
+  </g>
+  <!-- sliding blocks -->
+  <rect x="176" y="236" width="24" height="30" rx="4" fill="#4b6584"/>
+  <rect x="440" y="236" width="24" height="30" rx="4" fill="#4b6584"/>
+  <circle cx="186" cy="251" r="5" fill="#e8590c"/><circle cx="454" cy="251" r="5" fill="#e8590c"/>
+  <!-- ear cups -->
+  <ellipse cx="150" cy="345" rx="52" ry="62" fill="#3d4752"/>
+  <ellipse cx="150" cy="345" rx="34" ry="44" fill="#1c1f23"/>
+  <ellipse cx="490" cy="345" rx="52" ry="62" fill="#3d4752"/>
+  <ellipse cx="490" cy="345" rx="34" ry="44" fill="#1c1f23"/>
+  <!-- callouts -->
+  <g fill="none" stroke="#e8590c" stroke-width="1.5"><path d="M200 251 L260 300"/><path d="M168 230 L110 190"/><path d="M320 160 L320 120"/></g>
+  <g font-size="14" fill="#1d2329">
+    <text x="262" y="318">滑块 + 释放按钮</text>
+    <text x="40" y="182">齿条卡位</text>
+    <text x="282" y="112">头顶软带</text>
+  </g>
+  <text x="20" y="465" font-size="12" fill="#5b6672">示例图 · 头戴耳机头梁调节机构（示意线稿）</text>
+</svg>

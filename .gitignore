@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+!.env.example
+
+# AI 生成 3D 场景的本地缓存
+/.cache/
+*.tsbuildinfo

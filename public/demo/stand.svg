@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" font-family="Helvetica, Arial, sans-serif">
+  <rect width="640" height="480" fill="#f7f8fa"/>
+  <g stroke="#e3e7ec" stroke-width="1"><path d="M0 40H640M0 80H640M0 120H640M0 160H640M0 200H640M0 240H640M0 280H640M0 320H640M0 360H640M0 400H640M0 440H640M40 0V480M80 0V480M120 0V480M160 0V480M200 0V480M240 0V480M280 0V480M320 0V480M360 0V480M400 0V480M440 0V480M480 0V480M520 0V480M560 0V480M600 0V480"/></g>
+  <path d="M40 410 H600" stroke="#9aa5b1" stroke-width="2"/>
+  <!-- tablet -->
+  <g transform="rotate(-28 250 260)"><rect x="150" y="110" width="40" height="290" rx="8" fill="#20262e"/></g>
+  <!-- front legs -->
+  <path d="M330 140 L250 408" stroke="#c3cad2" stroke-width="12" stroke-linecap="round"/>
+  <path d="M346 140 L290 408" stroke="#aab3bd" stroke-width="12" stroke-linecap="round"/>
+  <path d="M244 404 l-26 0" stroke="#c3cad2" stroke-width="9" stroke-linecap="round"/>
+  <!-- rear leg frame + extension -->
+  <path d="M352 140 L420 330" stroke="#9aa5b1" stroke-width="16" stroke-linecap="round"/>
+  <path d="M352 140 L420 330" stroke="#f7f8fa" stroke-width="6" stroke-linecap="round"/>
+  <path d="M420 330 L448 408" stroke="#e8590c" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="420" cy="330" r="6" fill="#39424d"/>
+  <!-- hub -->
+  <rect x="318" y="122" width="48" height="30" rx="6" fill="#39424d"/>
+  <circle cx="342" cy="137" r="6" fill="#d9dee4"/>
+  <g fill="none" stroke="#e8590c" stroke-width="1.5"><path d="M368 128 L430 90"/><path d="M440 370 L520 360"/><path d="M300 270 L200 300"/></g>
+  <g font-size="14" fill="#1d2329"><text x="434" y="86">阻尼枢轴</text><text x="524" y="364">可翻出延长腿</text><text x="70" y="318">可张开前腿</text></g>
+  <text x="20" y="465" font-size="12" fill="#5b6672">示例图 · 折叠机械支架（示意线稿）</text>
+</svg>
