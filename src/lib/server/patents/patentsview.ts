@@ -1,5 +1,5 @@
 import "server-only";
-import { config } from "../config";
+import { activePatents, config } from "../config";
 import { fetchWithTimeout, UpstreamError } from "../http";
 import type { PatentSource } from "./source";
 import type { PatentRecord } from "@/lib/types";
@@ -33,7 +33,7 @@ type Raw = Record<string, unknown>;
 async function post(endpoint: string, body: unknown): Promise<Raw> {
   const res = await fetchWithTimeout(`${BASE}/${endpoint}/`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Api-Key": config.patentsViewKey },
+    headers: { "Content-Type": "application/json", "X-Api-Key": activePatents().key },
     body: JSON.stringify(body),
     timeoutMs: config.timeouts.patentApiMs,
     retries: 1,

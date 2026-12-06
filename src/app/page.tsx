@@ -259,8 +259,7 @@ export default function HomePage() {
             )}
             <div className="mt-4 rounded-lg bg-canvas px-3 py-2.5 text-xs leading-relaxed text-sub">
               未配置 API Key 时自动进入 <b className="text-ink">Demo 模式</b>：使用 3 组内置真实美国专利数据与精细预置的 3D 装配模型；
-              点右上角 <b className="text-ink">设置</b> 填入 DeepSeek 或 Claude 的 API Key 即可切换为 AI 解析与生成；真实专利检索需在{" "}
-              <code className="font-mono">.env.local</code> 配置 <code className="font-mono">PATENTSVIEW_API_KEY</code>。
+              点右上角 <b className="text-ink">设置</b> 填入 DeepSeek 或 Claude 的 API Key 即可切换为 AI 解析与生成；在同一面板填入 PatentsView 或 SerpApi 的 Key 即可检索真实美国专利。
             </div>
           </section>
         </div>

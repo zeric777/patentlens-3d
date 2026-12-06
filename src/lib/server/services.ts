@@ -143,7 +143,7 @@ export async function getPatent(
   const demo = findDemoPatent(number);
   if (demo) return { patent: demo, warnings };
   const src = liveSource();
-  if (!src) return { patent: null, warnings: ["Demo 模式仅内置少量专利；配置 PATENTSVIEW_API_KEY 后可查看任意美国专利。"] };
+  if (!src) return { patent: null, warnings: ["Demo 模式仅内置少量专利；在右上角「设置」中填写 PatentsView 或 SerpApi 的 Key 后可查看任意美国专利。"] };
   let patent: PatentRecord | null;
   try {
     patent = await src.get(number);

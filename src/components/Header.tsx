@@ -8,7 +8,7 @@ interface Health {
   ai: "live" | "demo";
   provider: "anthropic" | "deepseek" | null;
   aiFrom: "browser" | "env" | null;
-  serverKeys?: { anthropic: boolean; deepseek: boolean };
+  serverKeys?: { anthropic: boolean; deepseek: boolean; patentsview?: boolean; serpapi?: boolean };
   model: string | null;
   patents: "patentsview" | "serpapi" | "demo";
 }
@@ -56,11 +56,13 @@ export function Header() {
               <button type="button" onClick={() => setSettingsOpen(true)} title="点击修改 AI 设置">
                 <ModeBadge label="AI" live={health.ai === "live"} liveText={health.model ?? "AI"} />
               </button>
-              <ModeBadge
-                label="专利库"
-                live={health.patents !== "demo"}
-                liveText={health.patents === "patentsview" ? "PatentsView" : "SerpApi"}
-              />
+              <button type="button" onClick={() => setSettingsOpen(true)} title="点击修改专利检索设置">
+                <ModeBadge
+                  label="专利库"
+                  live={health.patents !== "demo"}
+                  liveText={health.patents === "patentsview" ? "PatentsView" : "SerpApi"}
+                />
+              </button>
             </>
           )}
           <button

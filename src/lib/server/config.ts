@@ -1,5 +1,5 @@
 import "server-only";
-import { currentAIOverride, type AIProviderName } from "./ai-settings";
+import { currentAIOverride, type AIProviderName, type PatentProviderName } from "./ai-settings";
 
 /**
  * 运行模式：
@@ -29,6 +29,7 @@ export const config = {
   deepseekBaseUrl: process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com",
   patentsViewKey: process.env.PATENTSVIEW_API_KEY || "",
   serpApiKey: process.env.SERPAPI_API_KEY || "",
+  serpApiBaseUrl: process.env.SERPAPI_BASE_URL || "https://serpapi.com",
   timeouts: {
     analyzeMs: Number(process.env.AI_TIMEOUT_ANALYZE_MS || 90_000),
     sceneMs: Number(process.env.AI_TIMEOUT_SCENE_MS || 180_000),
@@ -81,9 +82,26 @@ export const aiModel = () => activeAI().model;
 /** 降级提示里告诉用户去哪里填 Key */
 export const aiKeyName = () =>
   `${activeAI().provider === "deepseek" ? "DeepSeek" : "Claude"} API Key（可在右上角「设置」中填写）`;
-export const patentSource = (): "patentsview" | "serpapi" | "demo" => {
-  if (config.forceDemo) return "demo";
-  if (config.patentsViewKey) return "patentsview";
-  if (config.serpApiKey) return "serpapi";
-  return "demo";
-};
+export interface ActivePatents {
+  source: PatentProviderName | "demo";
+  key: string;
+  /** 配置来自浏览器设置还是服务端环境变量 */
+  from: "browser" | "env" | null;
+}
+
+/** 当前请求实际生效的专利数据源：浏览器设置（数据源 + Key）> 环境变量（PatentsView 优先） */
+export function activePatents(): ActivePatents {
+  if (config.forceDemo) return { source: "demo", key: "", from: null };
+  const o = currentAIOverride();
+  if (o.patentSource) {
+    if (o.patentKey) return { source: o.patentSource, key: o.patentKey, from: "browser" };
+    // 浏览器只选了数据源、没填 Key：使用该数据源在环境变量里的 Key
+    const envKey = o.patentSource === "patentsview" ? config.patentsViewKey : config.serpApiKey;
+    if (envKey) return { source: o.patentSource, key: envKey, from: "env" };
+  }
+  if (config.patentsViewKey) return { source: "patentsview", key: config.patentsViewKey, from: "env" };
+  if (config.serpApiKey) return { source: "serpapi", key: config.serpApiKey, from: "env" };
+  return { source: "demo", key: "", from: null };
+}
+
+export const patentSource = (): "patentsview" | "serpapi" | "demo" => activePatents().source;

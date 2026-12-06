@@ -18,13 +18,16 @@ npm run dev          # http://localhost:3000
 
 要求 Node.js ≥ 20.9。打开首页后点击任一「示例图片」即可走完整流程。
 
-### 接入 AI（推荐：直接在网页里填）
+### 接入 AI 与专利检索（推荐：直接在网页里填）
 
-打开网页后点右上角 **设置**：选择 DeepSeek 或 Claude，粘贴 API Key，可先点「测试连接」，再保存。
+打开网页后点右上角 **设置**，面板分两部分，各自可单独「测试」后保存：
 
-- Key 只保存在当前浏览器的 localStorage，随请求以请求头（`x-ai-provider` / `x-ai-key` / `x-ai-model`）发给本站服务端，仅在该请求内生效，服务端不落盘、不打日志。
+1. **AI**：选择 DeepSeek 或 Claude，粘贴 API Key（模型可选）。
+2. **美国专利检索**：选择 PatentsView（官方免费，需申请 Key）或 SerpApi（Google Patents，注册即得 Key，按次计费），粘贴 Key。不填则只在内置的 12 件示例专利中检索。
+
+- Key 只保存在当前浏览器的 localStorage，随请求以请求头（`x-ai-provider` / `x-ai-key` / `x-ai-model`、`x-patent-source` / `x-patent-key`）发给本站服务端，仅在该请求内生效，服务端不落盘、不打日志。
 - 网页设置优先于下面的环境变量；网页里留空则使用环境变量中的 Key。
-- 右上角「AI」徽章显示当前生效的模型。
+- 右上角「AI」「专利库」徽章显示当前生效的服务，点击可打开设置。
 
 ### 接入真实服务（环境变量方式，可选）
 
@@ -48,6 +51,7 @@ npm run dev
 | `DEEPSEEK_BASE_URL` | 默认 `https://api.deepseek.com` | — |
 | `PATENTSVIEW_API_KEY` | PatentsView PatentSearch API 检索与详情 | 内置 Demo 专利库（12 件真实专利） |
 | `SERPAPI_API_KEY` | SerpApi Google Patents 适配器（PatentsView 未配置时启用） | — |
+| `SERPAPI_BASE_URL` | 默认 `https://serpapi.com`（测试时可指向本地模拟服务） | — |
 | `AI_TIMEOUT_*_MS` / `PATENT_API_TIMEOUT_MS` | 各外部调用的超时 | 60s / 180s / 15s |
 | `DEMO_MODE=1` | 强制 Demo 模式 | — |
 | `SCENE_CACHE_DIR` | AI 生成 3D 场景的文件缓存目录 | `.cache/scenes` |

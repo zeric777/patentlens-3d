@@ -4,12 +4,15 @@ import { api, ApiClientError } from "@/lib/client/api";
 import {
   aiHeaders,
   DEFAULT_MODELS,
+  EMPTY_SETTINGS,
+  hasAnyKey,
   loadAISettings,
   maskKey,
   MODEL_SUGGESTIONS,
   saveAISettings,
   type AIProviderName,
   type AISettings,
+  type PatentProviderName,
 } from "@/lib/client/settings";
 
 const PROVIDERS: { id: AIProviderName; name: string; hint: string; keyUrl: string; keyPlaceholder: string }[] = [
@@ -29,6 +32,21 @@ const PROVIDERS: { id: AIProviderName; name: string; hint: string; keyUrl: strin
   },
 ];
 
+const PATENT_SOURCES: { id: PatentProviderName; name: string; hint: string; keyUrl: string }[] = [
+  {
+    id: "patentsview",
+    name: "PatentsView",
+    hint: "美国专利商标局资助的官方数据接口，免费；需申请 API Key（申请入口近期可能不稳定）。",
+    keyUrl: "https://patentsview-support.atlassian.net/servicedesk/customer/portal/1",
+  },
+  {
+    id: "serpapi",
+    name: "SerpApi",
+    hint: "第三方 Google Patents 检索服务，注册即得 Key；按检索次数计费，有少量免费额度。",
+    keyUrl: "https://serpapi.com/manage-api-key",
+  },
+];
+
 type TestState =
   | { status: "idle" }
   | { status: "running" }
@@ -40,12 +58,14 @@ export function SettingsDialog({
   serverKeys,
 }: {
   onClose: () => void;
-  serverKeys?: { anthropic: boolean; deepseek: boolean };
+  serverKeys?: { anthropic: boolean; deepseek: boolean; patentsview?: boolean; serpapi?: boolean };
 }) {
   const [saved] = useState(loadAISettings);
-  const [form, setForm] = useState<AISettings>(() => saved ?? { provider: "deepseek", key: "", model: "" });
+  const [form, setForm] = useState<AISettings>(() => saved ?? EMPTY_SETTINGS);
   const [showKey, setShowKey] = useState(false);
+  const [showPatentKey, setShowPatentKey] = useState(false);
   const [test, setTest] = useState<TestState>({ status: "idle" });
+  const [patentTest, setPatentTest] = useState<TestState>({ status: "idle" });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -54,10 +74,39 @@ export function SettingsDialog({
   }, [onClose]);
 
   const p = PROVIDERS.find((x) => x.id === form.provider)!;
+  const ps = PATENT_SOURCES.find((x) => x.id === form.patentSource)!;
   const update = (patch: Partial<AISettings>) => {
     setForm((f) => ({ ...f, ...patch }));
     setTest({ status: "idle" });
   };
+  const updatePatent = (patch: Partial<AISettings>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setPatentTest({ status: "idle" });
+  };
+
+  async function runPatentTest() {
+    const serverHas = !!serverKeys?.[form.patentSource];
+    if (!form.patentKey.trim() && !serverHas) {
+      setPatentTest({ status: "fail", text: "请先填写专利检索 Key" });
+      return;
+    }
+    setPatentTest({ status: "running" });
+    try {
+      // 只发专利相关请求头：空 Key 时由服务端使用 .env.local 中该数据源的 Key
+      const headers: Record<string, string> = { "x-patent-source": form.patentSource };
+      if (form.patentKey.trim()) headers["x-patent-key"] = form.patentKey.trim();
+      const r = await api<{ ok: boolean; count: number; from?: "browser" | "env"; ms: number }>("/api/patents/test", {
+        method: "POST",
+        headers,
+        timeoutMs: 45_000,
+      });
+      const via = r.from === "env" ? "（.env.local）" : "";
+      setPatentTest({ status: "ok", text: `连接成功${via} · 测试检索返回 ${r.count} 条 · ${(r.ms / 1000).toFixed(1)}s` });
+    } catch (e) {
+      const msg = e instanceof ApiClientError ? `${e.message}${e.detail ? `：${e.detail}` : ""}` : String(e);
+      setPatentTest({ status: "fail", text: msg });
+    }
+  }
 
   async function runTest() {
     const useServerEnv = !form.key.trim() && !!serverHasKey;
@@ -85,7 +134,8 @@ export function SettingsDialog({
   }
 
   function save() {
-    saveAISettings(form.key.trim() ? { ...form, key: form.key.trim(), model: form.model.trim() } : null);
+    const clean = { ...form, key: form.key.trim(), model: form.model.trim(), patentKey: form.patentKey.trim() };
+    saveAISettings(hasAnyKey(clean) ? clean : null);
     onClose();
   }
 
@@ -107,14 +157,15 @@ export function SettingsDialog({
       >
         <div className="flex items-center border-b border-line px-5 py-3">
           <h2 id="settings-title" className="font-semibold">
-            AI 设置
+            设置
           </h2>
           <button className="ml-auto text-sub hover:text-ink text-lg leading-none" onClick={onClose} aria-label="关闭">
             ×
           </button>
         </div>
 
-        <div className="space-y-4 px-5 py-4 text-sm">
+        <div className="max-h-[72vh] space-y-4 overflow-y-auto px-5 py-4 text-sm">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink">① AI（看图 · 重排 · 对比 · 3D 生成）</h3>
           <div>
             <div className="mb-1.5 text-xs font-medium text-sub">AI 服务商</div>
             <div className="grid grid-cols-2 gap-2">
@@ -182,23 +233,95 @@ export function SettingsDialog({
             </datalist>
           </label>
 
-          {test.status !== "idle" && (
-            <div
-              className={`rounded-lg px-3 py-2 text-xs break-words ${
-                test.status === "ok"
-                  ? "bg-emerald-50 text-emerald-700"
-                  : test.status === "fail"
-                    ? "bg-red-50 text-red-700"
-                    : "bg-canvas text-sub"
-              }`}
+          <div className="flex items-start gap-2">
+            <TestResult state={test} />
+            <button
+              type="button"
+              onClick={runTest}
+              disabled={test.status === "running"}
+              className="ml-auto shrink-0 rounded-lg border border-line px-3 py-1.5 text-xs hover:border-sub disabled:opacity-50"
             >
-              {test.status === "running" ? "正在测试连接…" : test.text}
-            </div>
-          )}
+              测试 AI 连接
+            </button>
+          </div>
 
-          <p className="text-[11px] leading-relaxed text-sub">
-            Key 只保存在本浏览器（localStorage），仅随请求发给本站服务端去调用 AI 接口，不会发往其他地方。
-            {saved?.key && <> 当前已保存：{maskKey(saved.key)}</>}
+          <div className="border-t border-line pt-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink">② 美国专利检索</h3>
+            <p className="mt-1 text-[11px] leading-relaxed text-sub">
+              不填则只在内置的 12 件示例专利中检索；填写后检索真实美国专利库。
+            </p>
+          </div>
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-sub">数据源</div>
+            <div className="grid grid-cols-2 gap-2">
+              {PATENT_SOURCES.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  onClick={() => updatePatent({ patentSource: x.id })}
+                  className={`rounded-lg border px-3 py-2 text-left transition ${
+                    form.patentSource === x.id ? "border-accent bg-accent-soft text-ink" : "border-line hover:border-sub"
+                  }`}
+                >
+                  <div className="font-medium">{x.name}</div>
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-sub">{ps.hint}</p>
+          </div>
+
+          <label className="block">
+            <div className="mb-1.5 flex items-baseline text-xs font-medium text-sub">
+              {ps.name} API Key
+              <a href={ps.keyUrl} target="_blank" rel="noreferrer" className="ml-auto font-normal text-blue hover:underline">
+                去获取 ↗
+              </a>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type={showPatentKey ? "text" : "password"}
+                value={form.patentKey}
+                onChange={(e) => updatePatent({ patentKey: e.target.value })}
+                placeholder="粘贴 API Key"
+                autoComplete="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 font-mono text-xs outline-none focus:border-accent"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPatentKey((v) => !v)}
+                className="rounded-lg border border-line px-2.5 text-xs text-sub hover:text-ink"
+              >
+                {showPatentKey ? "隐藏" : "显示"}
+              </button>
+            </div>
+            {serverKeys?.[form.patentSource] && !form.patentKey && (
+              <p className="mt-1 text-[11px] text-emerald-700">服务端 .env.local 已配置该数据源的 Key，这里留空即可使用。</p>
+            )}
+          </label>
+
+          <div className="flex items-start gap-2">
+            <TestResult state={patentTest} />
+            <button
+              type="button"
+              onClick={runPatentTest}
+              disabled={patentTest.status === "running"}
+              className="ml-auto shrink-0 rounded-lg border border-line px-3 py-1.5 text-xs hover:border-sub disabled:opacity-50"
+            >
+              测试检索连接
+            </button>
+          </div>
+
+          <p className="border-t border-line pt-3 text-[11px] leading-relaxed text-sub">
+            Key 只保存在本浏览器（localStorage），仅随请求发给本站服务端去调用对应接口，不会发往其他地方。
+            {(saved?.key || saved?.patentKey) && (
+              <>
+                {" "}
+                当前已保存：{[saved?.key && `AI ${maskKey(saved.key)}`, saved?.patentKey && `专利 ${maskKey(saved.patentKey)}`]
+                  .filter(Boolean)
+                  .join("，")}
+              </>
+            )}
           </p>
         </div>
 
@@ -208,19 +331,28 @@ export function SettingsDialog({
               清除已保存
             </button>
           )}
-          <button
-            type="button"
-            onClick={runTest}
-            disabled={test.status === "running"}
-            className="ml-auto rounded-lg border border-line px-3 py-1.5 text-sm hover:border-sub disabled:opacity-50"
-          >
-            测试连接
-          </button>
-          <button type="button" onClick={save} className="rounded-lg bg-ink px-4 py-1.5 text-sm text-white hover:bg-black">
+          <button type="button" onClick={save} className="ml-auto rounded-lg bg-ink px-4 py-1.5 text-sm text-white hover:bg-black">
             保存
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function TestResult({ state }: { state: TestState }) {
+  if (state.status === "idle") return <div className="flex-1" />;
+  return (
+    <div
+      className={`min-w-0 flex-1 rounded-lg px-3 py-1.5 text-xs break-words ${
+        state.status === "ok"
+          ? "bg-emerald-50 text-emerald-700"
+          : state.status === "fail"
+            ? "bg-red-50 text-red-700"
+            : "bg-canvas text-sub"
+      }`}
+    >
+      {state.status === "running" ? "正在测试…" : state.text}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { config } from "../config";
+import { activePatents, config } from "../config";
 import { fetchWithTimeout, UpstreamError } from "../http";
 import type { PatentSource } from "./source";
 import type { PatentRecord } from "@/lib/types";
@@ -15,8 +15,8 @@ type Raw = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 
 async function get(params: Record<string, string>): Promise<Raw> {
-  const qs = new URLSearchParams({ ...params, api_key: config.serpApiKey });
-  const res = await fetchWithTimeout(`https://serpapi.com/search.json?${qs}`, {
+  const qs = new URLSearchParams({ ...params, api_key: activePatents().key });
+  const res = await fetchWithTimeout(`${config.serpApiBaseUrl.replace(/\/$/, "")}/search.json?${qs}`, {
     timeoutMs: config.timeouts.patentApiMs,
     retries: 1,
     upstream: "SerpApi",
