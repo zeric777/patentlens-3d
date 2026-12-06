@@ -256,7 +256,8 @@ export default function HomePage() {
             )}
             <div className="mt-4 rounded-lg bg-canvas px-3 py-2.5 text-xs leading-relaxed text-sub">
               未配置 API Key 时自动进入 <b className="text-ink">Demo 模式</b>：使用 3 组内置真实美国专利数据与精细预置的 3D 装配模型；
-              在 <code className="font-mono">.env.local</code> 配置 <code className="font-mono">ANTHROPIC_API_KEY</code> /{" "}
+              在 <code className="font-mono">.env.local</code> 配置 <code className="font-mono">ANTHROPIC_API_KEY</code> 或{" "}
+              <code className="font-mono">DEEPSEEK_API_KEY</code> /{" "}
               <code className="font-mono">PATENTSVIEW_API_KEY</code> 后切换为真实检索与 AI 生成。
             </div>
           </section>

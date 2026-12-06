@@ -1,13 +1,14 @@
 import "server-only";
 import { z } from "zod";
 import { config } from "../config";
-import { callClaudeJSON, imageBlock, type ContentBlock } from "./claude";
+import { imageBlock, type AIContent } from "./core";
+import { callAIJSON } from "./json";
 import { ANALYZE_SYSTEM, COMPARE_SYSTEM, RERANK_SYSTEM, SCENE_SYSTEM } from "./prompts";
 import { Comparison, ImageAnalysis, type PatentRecord } from "@/lib/types";
 import { PatentSceneSpec, validateSceneReferences } from "@/lib/scene/schema";
 
 export async function analyzeImage(imageDataUrl: string, focusText?: string) {
-  const content: ContentBlock[] = [
+  const content: AIContent[] = [
     imageBlock(imageDataUrl),
     {
       type: "text",
@@ -16,7 +17,7 @@ export async function analyzeImage(imageDataUrl: string, focusText?: string) {
         : "请解析图片中的核心机械/结构特征。",
     },
   ];
-  return callClaudeJSON({
+  return callAIJSON({
     system: ANALYZE_SYSTEM,
     content,
     schema: ImageAnalysis,
@@ -36,7 +37,7 @@ export async function rerankWithAI(features: string[], patents: PatentRecord[]) 
   const list = patents
     .map((p, i) => `[${i + 1}] ${p.number} | ${p.title}\n${p.abstract.slice(0, 900)}`)
     .join("\n\n");
-  return callClaudeJSON({
+  return callAIJSON({
     system: RERANK_SYSTEM,
     content: [
       {
@@ -57,7 +58,7 @@ export async function compareWithAI(args: {
   imageDataUrl?: string;
 }) {
   const { patent } = args;
-  const content: ContentBlock[] = [];
+  const content: AIContent[] = [];
   if (args.imageDataUrl) {
     try {
       content.push(imageBlock(args.imageDataUrl));
@@ -77,7 +78,7 @@ export async function compareWithAI(args: {
         : "",
     ].join("\n\n"),
   });
-  return callClaudeJSON({
+  return callAIJSON({
     system: COMPARE_SYSTEM,
     content,
     schema: Comparison,
@@ -88,7 +89,7 @@ export async function compareWithAI(args: {
 }
 
 export async function generateSceneWithAI(patent: PatentRecord) {
-  return callClaudeJSON({
+  return callAIJSON({
     system: SCENE_SYSTEM,
     content: [
       {

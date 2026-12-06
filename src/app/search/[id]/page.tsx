@@ -216,7 +216,7 @@ function SearchView() {
           <span className="text-sm text-sub">Top {session.results.length} · 按结构相似度排序</span>
           <span className="ml-auto text-xs text-sub">
             数据源：{session.mode.patents === "live" ? "PatentsView" : session.mode.patents === "serpapi" ? "SerpApi Google Patents" : "内置 Demo 专利库"} · 解析：
-            {session.mode.ai === "live" ? "Claude 视觉" : "Demo 预置"}
+            {session.mode.ai === "live" ? "AI 视觉" : "Demo 预置"}
           </span>
         </div>
         {session.warnings.length > 0 && (

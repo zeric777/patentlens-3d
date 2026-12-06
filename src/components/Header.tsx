@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 interface Health {
   ai: "live" | "demo";
+  provider: "anthropic" | "deepseek" | null;
   model: string | null;
   patents: "patentsview" | "serpapi" | "demo";
 }
@@ -37,7 +38,7 @@ export function Header() {
         <div className="ml-auto flex items-center gap-2 text-[11px]">
           {health && (
             <>
-              <ModeBadge label="AI" live={health.ai === "live"} liveText={health.model ?? "Claude"} />
+              <ModeBadge label="AI" live={health.ai === "live"} liveText={health.model ?? "AI"} />
               <ModeBadge
                 label="专利库"
                 live={health.patents !== "demo"}

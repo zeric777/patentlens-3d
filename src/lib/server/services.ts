@@ -1,8 +1,8 @@
 import "server-only";
-import { aiEnabled, patentSource } from "./config";
+import { aiEnabled, aiKeyName, patentSource } from "./config";
 import { errMsg } from "./http";
 import { TwoLevelCache, dedupe } from "./cache";
-import { AIError } from "./ai/claude";
+import { AIError } from "./ai/core";
 import { analyzeImage, compareWithAI, generateSceneWithAI, rerankWithAI } from "./ai/tasks";
 import { patentsViewSource } from "./patents/patentsview";
 import { serpApiSource } from "./patents/serpapi";
@@ -34,7 +34,7 @@ export async function runAnalyze(input: { imageDataUrl?: string; focusText?: str
       warnings.push(`AI 视觉解析失败，已降级为 Demo 解析：${describeAIError(e)}`);
     }
   } else {
-    warnings.push("未配置 ANTHROPIC_API_KEY：Demo 模式按补充描述匹配最接近的示例解析结果。");
+    warnings.push(`未配置 ${aiKeyName()}：Demo 模式按补充描述匹配最接近的示例解析结果。`);
   }
   const c = guessDemoCase(input.focusText ?? "");
   return { analysis: c.analysis, demoId: c.id, mode: "demo" as DataMode, warnings };
@@ -222,7 +222,7 @@ export async function generateScene(number: string) {
   if (!patent) throw new Error("未找到该专利，无法生成 3D 模型");
 
   if (!aiEnabled()) {
-    warnings.push("未配置 ANTHROPIC_API_KEY：返回同类机构的类别模板，而非该专利专属模型。");
+    warnings.push(`未配置 ${aiKeyName()}：返回同类机构的类别模板，而非该专利专属模型。`);
     return { scene: getTemplateScene(patent.number, patent.title, patent.cpc), source: "template" as const, warnings };
   }
   const key = parsePatentNumber(number)?.digits ?? number;

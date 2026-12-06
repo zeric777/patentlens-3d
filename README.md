@@ -22,7 +22,7 @@ npm run dev          # http://localhost:3000
 
 ```bash
 cp .env.example .env.local
-# 填写 ANTHROPIC_API_KEY（AI 视觉解析 / 重排 / 对比 / 3D 生成）
+# 填写 ANTHROPIC_API_KEY 或 DEEPSEEK_API_KEY（AI 视觉解析 / 重排 / 对比 / 3D 生成）
 # 填写 PATENTSVIEW_API_KEY（真实美国专利检索），或 SERPAPI_API_KEY（备选适配器）
 npm run dev
 ```
@@ -31,8 +31,13 @@ npm run dev
 
 | 变量 | 作用 | 未配置时 |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | Claude 视觉解析、结构相似度重排、结构对比、生成 3D 装配 JSON | 预置解析 / 关键词启发式评分 / 启发式对比 / 类别模板 3D |
-| `ANTHROPIC_MODEL` | 模型，默认 `claude-opus-5-5` | — |
+| `AI_PROVIDER` | `anthropic` 或 `deepseek`；留空按已填的 Key 自动选择（都填时优先 anthropic） | — |
+| `ANTHROPIC_API_KEY` | Claude：视觉解析、结构相似度重排、结构对比、生成 3D 装配 JSON | 预置解析 / 关键词启发式评分 / 启发式对比 / 类别模板 3D |
+| `ANTHROPIC_MODEL` | 模型，默认 `claude-opus-5-5`；也可用 `claude-sonnet-5-5` / `claude-haiku-5-5` | — |
+| `DEEPSEEK_API_KEY` | DeepSeek：同上四项能力（OpenAI 兼容接口） | 同上 |
+| `DEEPSEEK_MODEL` | 文本任务模型，默认 `deepseek-flash`（可选 `deepseek-v4-pro`） | — |
+| `DEEPSEEK_VISION_MODEL` | 看图那一步的模型，须支持图片输入，默认 `deepseek-flash` | — |
+| `DEEPSEEK_BASE_URL` | 默认 `https://api.deepseek.com` | — |
 | `PATENTSVIEW_API_KEY` | PatentsView PatentSearch API 检索与详情 | 内置 Demo 专利库（12 件真实专利） |
 | `SERPAPI_API_KEY` | SerpApi Google Patents 适配器（PatentsView 未配置时启用） | — |
 | `AI_TIMEOUT_*_MS` / `PATENT_API_TIMEOUT_MS` | 各外部调用的超时 | 60s / 180s / 15s |
@@ -72,7 +77,7 @@ flowchart LR
 
   subgraph Core["服务层 src/lib/server"]
     SV["services.ts<br/>编排 + 降级策略"]
-    AI["ai/claude.ts<br/>流式调用 · Zod 校验 · 自修复 · 超时 · 回退"]
+    AI["ai/json.ts + anthropic.ts / deepseek.ts<br/>流式调用 · Zod 校验 · 自修复 · 超时 · 回退"]
     PS["patents/*<br/>PatentSource 适配器"]
     C["cache.ts<br/>内存 LRU + 文件缓存 · 并发去重"]
     D["demo/*<br/>专利库 · 案例 · 预置 3D"]
@@ -85,6 +90,7 @@ flowchart LR
   P --> A4 --> SV
   P --> A5 --> SV
   SV --> AI --> Claude[(Anthropic Claude)]
+  AI --> DS[(DeepSeek)]
   SV --> PS --> PV[(PatentsView)]
   PS --> SA[(SerpApi)]
   SV --> C
@@ -97,13 +103,16 @@ flowchart LR
 
 | 环节 | 正常路径 | 失败 / 未配置时 |
 | --- | --- | --- |
-| 视觉解析 | Claude 视觉（Zod 校验，校验失败回传错误让模型自修复一轮） | 按补充描述匹配最接近的 Demo 案例解析 |
+| 视觉解析 | Claude / DeepSeek 视觉（Zod 校验，校验失败回传错误让模型自修复一轮） | 按补充描述匹配最接近的 Demo 案例解析 |
 | 检索 | PatentsView（先 CPC 约束，结果不足再放宽；字段被拒时退回最小字段集）/ SerpApi | 内置 Demo 专利库 |
-| 重排 | Claude 结构相似度评分 | 关键词 + CPC 启发式评分 |
-| 结构对比 | Claude（带原图） | 预置对比（Demo 主专利）/ 启发式对比 |
-| 3D 模型 | 预置 → 缓存 → Claude 按 Schema 生成（Zod + 引用完整性校验，最多 2 轮自修复，同专利并发请求合并） | 按 CPC 选取「类别模板」，并显著标注「非专属」 |
+| 重排 | AI 结构相似度评分 | 关键词 + CPC 启发式评分 |
+| 结构对比 | AI（带原图） | 预置对比（Demo 主专利）/ 启发式对比 |
+| 3D 模型 | 预置 → 缓存 → AI 按 Schema 生成（Zod + 引用完整性校验，最多 2 轮自修复，同专利并发请求合并） | 按 CPC 选取「类别模板」，并显著标注「非专属」 |
 
-Claude 调用统一走 `callClaudeJSON()`：流式请求 + `finalMessage()`、自适应思考、`effort` 分级、服务端拒答回退（`fallbacks: "default"`），并把 SDK 的类型化错误映射为超时 / 限流 / 鉴权 / 拒答等可读错误。
+AI 调用统一走 `callAIJSON()`（`ai/json.ts`）：按 `AI_PROVIDER` 选择 Provider，负责 Zod 校验、把校验错误回传给模型修复、整体超时；各 Provider 只负责一次补全：
+
+- **Claude**（`ai/anthropic.ts`）：流式请求 + `finalMessage()`、自适应思考、`effort` 分级；服务端拒答回退（`fallbacks: "default"`）仅对 Opus / Sonnet / Fable 开启（Haiku 不支持该参数）；SDK 的类型化错误映射为超时 / 限流 / 鉴权 / 拒答等可读错误。
+- **DeepSeek**（`ai/deepseek.ts`）：OpenAI 兼容 `/chat/completions`，流式 SSE、`response_format: json_object`、思考模式（`effort` 映射为 `reasoning_effort` low / high / max）；含图片的请求自动改用 `DEEPSEEK_VISION_MODEL`（图片以 `image_url` data URL 传入）；401/402/429 等映射为可读错误。
 
 ---
 
@@ -125,7 +134,7 @@ src/
 │  ├─ three/geometry.ts            # 参数化几何体构建
 │  ├─ server/
 │  │  ├─ services.ts               # 业务编排与降级
-│  │  ├─ ai/{claude,prompts,tasks}.ts
+│  │  ├─ ai/{core,json,anthropic,deepseek,prompts,tasks}.ts
 │  │  ├─ patents/{source,patentsview,serpapi}.ts
 │  │  ├─ cache.ts  config.ts  http.ts  request.ts
 │  ├─ demo/
