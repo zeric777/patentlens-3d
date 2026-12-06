@@ -1,9 +1,9 @@
 import "server-only";
 import { z } from "zod";
-import { config } from "../config";
+import { activeAI, config } from "../config";
 import { imageBlock, type AIContent } from "./core";
 import { callAIJSON } from "./json";
-import { ANALYZE_SYSTEM, COMPARE_SYSTEM, RERANK_SYSTEM, SCENE_SYSTEM } from "./prompts";
+import { ANALYZE_SYSTEM, COMPARE_SYSTEM, ENRICH_PATENT_SYSTEM, RERANK_SYSTEM, SCENE_SYSTEM } from "./prompts";
 import { Comparison, ImageAnalysis, type PatentRecord } from "@/lib/types";
 import { PatentSceneSpec, validateSceneReferences } from "@/lib/scene/schema";
 
@@ -58,8 +58,11 @@ export async function compareWithAI(args: {
   imageDataUrl?: string;
 }) {
   const { patent } = args;
+  const ai = activeAI();
   const content: AIContent[] = [];
-  if (args.imageDataUrl) {
+  // 若用户特意选用纯文本推理模型（如 deepseek-v4-pro）且已有结构特征，则不附带图片以免被强制降级回视觉模型
+  const canUseImage = ai.model === ai.visionModel || args.features.length === 0;
+  if (args.imageDataUrl && canUseImage) {
     try {
       content.push(imageBlock(args.imageDataUrl));
     } catch {
@@ -85,6 +88,37 @@ export async function compareWithAI(args: {
     timeoutMs: config.timeouts.analyzeMs,
     maxTokens: 8000,
     effort: "medium",
+  });
+}
+
+const PatentEnrichment = z.object({
+  titleZh: z.string(),
+  principleZh: z.string(),
+  claim1Zh: z.array(z.string()).default([]),
+});
+export type PatentEnrichment = z.infer<typeof PatentEnrichment>;
+
+export async function enrichPatentWithAI(patent: PatentRecord) {
+  const claims = patent.claim1Elements ?? [];
+  return callAIJSON({
+    system: ENRICH_PATENT_SYSTEM,
+    content: [
+      {
+        type: "text",
+        text: [
+          `专利号：${patent.displayNumber}`,
+          `英文标题：${patent.title}`,
+          `摘要：${patent.abstract || "无"}`,
+          claims.length
+            ? `Claim 1 要素（共 ${claims.length} 条，请按顺序返回等长 claim1Zh）：\n${claims.map((c, i) => `${i + 1}. ${c.label} ${c.en}`).join("\n")}`
+            : "Claim 1 要素：无（请将 claim1Zh 返回 []）",
+        ].join("\n\n"),
+      },
+    ],
+    schema: PatentEnrichment,
+    timeoutMs: config.timeouts.analyzeMs,
+    maxTokens: 4000,
+    effort: "low",
   });
 }
 

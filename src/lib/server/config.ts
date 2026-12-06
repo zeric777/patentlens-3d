@@ -30,12 +30,15 @@ export const config = {
   patentsViewKey: process.env.PATENTSVIEW_API_KEY || "",
   serpApiKey: process.env.SERPAPI_API_KEY || "",
   timeouts: {
-    analyzeMs: Number(process.env.AI_TIMEOUT_ANALYZE_MS || 60_000),
+    analyzeMs: Number(process.env.AI_TIMEOUT_ANALYZE_MS || 90_000),
     sceneMs: Number(process.env.AI_TIMEOUT_SCENE_MS || 180_000),
     patentApiMs: Number(process.env.PATENT_API_TIMEOUT_MS || 15_000),
   },
   sceneCacheDir: process.env.SCENE_CACHE_DIR || ".cache/scenes",
 };
+
+/** 已知仅支持纯文本、不支持图片输入的 DeepSeek 模型 */
+const DEEPSEEK_TEXT_ONLY_RE = /^(deepseek-v4-pro|deepseek-reasoner|deepseek-r1)/i;
 
 export interface ActiveAI {
   provider: AIProviderName;
@@ -55,11 +58,19 @@ export function activeAI(): ActiveAI {
   const envKey = provider === "deepseek" ? config.deepseekKey : config.anthropicKey;
   const envModel = provider === "deepseek" ? config.deepseekModel : config.anthropicModel;
   const model = o.model || envModel;
+  let visionModel = model;
+  if (provider === "deepseek") {
+    const fallbackVision = DEEPSEEK_TEXT_ONLY_RE.test(config.deepseekVisionModel)
+      ? "deepseek-flash"
+      : config.deepseekVisionModel;
+    // 用户自定义了支持视觉的模型时尊重其选择；仅当主模型为纯文本模型（如 deepseek-v4-pro）时切回视觉模型
+    visionModel = DEEPSEEK_TEXT_ONLY_RE.test(model) ? fallbackVision : model;
+  }
   return {
     provider,
     key: o.key || envKey,
     model,
-    visionModel: provider === "deepseek" ? config.deepseekVisionModel : model,
+    visionModel,
     from: o.key ? "browser" : "env",
   };
 }

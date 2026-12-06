@@ -87,49 +87,59 @@ export const TubeGeometry = z.object({
 });
 
 /** 平面内的圆弧弯管 / 弯带（头梁、弹性弓形件），XY 平面，圆心在原点 */
-export const CurvedTubeGeometry = z.object({
-  type: z.literal("curvedTube"),
-  bendRadius: z.number().positive(),
-  /** 圆截面半径；若给出 width/thickness 则为矩形截面 */
-  tubeRadius: z.number().positive().optional(),
-  width: z.number().positive().optional(),
-  thickness: z.number().positive().optional(),
-  /** 起始角与终止角（度，0 = +X 方向，逆时针） */
-  startAngle: z.number(),
-  endAngle: z.number(),
-});
+export const CurvedTubeGeometry = z
+  .object({
+    type: z.literal("curvedTube"),
+    bendRadius: z.number().positive(),
+    /** 圆截面半径；若给出 width/thickness 则为矩形截面 */
+    tubeRadius: z.number().positive().optional(),
+    width: z.number().positive().optional(),
+    thickness: z.number().positive().optional(),
+    /** 起始角与终止角（度，0 = +X 方向，逆时针） */
+    startAngle: z.number(),
+    endAngle: z.number(),
+  })
+  .refine((g) => g.startAngle !== g.endAngle, "curvedTube 的 startAngle 与 endAngle 不能相等")
+  .refine((g) => !g.thickness || g.bendRadius > g.thickness / 2, "curvedTube 的 bendRadius 必须大于 thickness / 2");
 
 /** C 形卡扣：带开口的环形截面挤出（XY 平面，沿 Z 挤出） */
-export const CClipGeometry = z.object({
-  type: z.literal("cClip"),
-  outerRadius: z.number().positive(),
-  innerRadius: z.number().positive(),
-  width: z.number().positive(),
-  /** 开口角度（度），开口朝 -Y */
-  gapAngle: z.number().min(0).max(300),
-});
+export const CClipGeometry = z
+  .object({
+    type: z.literal("cClip"),
+    outerRadius: z.number().positive(),
+    innerRadius: z.number().positive(),
+    width: z.number().positive(),
+    /** 开口角度（度），开口朝 -Y */
+    gapAngle: z.number().min(0).max(300),
+  })
+  .refine((g) => g.outerRadius > g.innerRadius, "cClip 的 outerRadius 必须大于 innerRadius");
 
 /** 外齿轮 / 棘轮（XY 平面，沿 Z 挤出） */
-export const GearGeometry = z.object({
-  type: z.literal("gear"),
-  teeth: z.number().int().min(4).max(200),
-  radius: z.number().positive(),
-  toothDepth: z.number().positive(),
-  thickness: z.number().positive(),
-  /** 棘轮锯齿形 */
-  ratchet: z.boolean().optional(),
-  boreRadius: z.number().min(0).optional(),
-});
+export const GearGeometry = z
+  .object({
+    type: z.literal("gear"),
+    teeth: z.number().int().min(4).max(200),
+    radius: z.number().positive(),
+    toothDepth: z.number().positive(),
+    thickness: z.number().positive(),
+    /** 棘轮锯齿形 */
+    ratchet: z.boolean().optional(),
+    boreRadius: z.number().min(0).optional(),
+  })
+  .refine((g) => g.radius > g.toothDepth, "gear 的 radius 必须大于 toothDepth")
+  .refine((g) => !g.boreRadius || g.boreRadius < g.radius - g.toothDepth, "gear 的 boreRadius 必须小于齿根圆半径");
 
 /** 齿条 / 卡位槽（沿 X 方向排列） */
-export const RackGeometry = z.object({
-  type: z.literal("rack"),
-  length: z.number().positive(),
-  teeth: z.number().int().min(1).max(200),
-  height: z.number().positive(),
-  width: z.number().positive(),
-  toothDepth: z.number().positive(),
-});
+export const RackGeometry = z
+  .object({
+    type: z.literal("rack"),
+    length: z.number().positive(),
+    teeth: z.number().int().min(1).max(200),
+    height: z.number().positive(),
+    width: z.number().positive(),
+    toothDepth: z.number().positive(),
+  })
+  .refine((g) => g.height > g.toothDepth, "rack 的 height 必须大于 toothDepth");
 
 /** 通用多边形挤出（XY 平面轮廓，沿 Z 挤出） */
 export const ExtrudeGeometry = z.object({

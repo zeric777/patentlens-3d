@@ -32,6 +32,15 @@ export const COMPARE_SYSTEM = `你是美国专利结构比对与规避设计顾�
 - riskNote：一句风险提示（必须说明"仅供技术参考，不构成法律意见，需由专利律师做 FTO 分析"）
 只输出 JSON：{"similarities":[{"point","detail"}],"differences":[{"point","detail"}],"designArounds":[{"idea","rationale"}],"riskNote":string}`;
 
+export const ENRICH_PATENT_SYSTEM = `你是美国专利技术翻译与结构工程师。给定一件美国专利的英文标题、摘要以及（如有）Claim 1 要素，
+请生成通俗准确的中文技术解读，严格输出 JSON：
+{
+  "titleZh": "简明准确的中文专利标题",
+  "principleZh": "2-4 句通俗中文，讲清楚该专利的核心机械结构、运动关系与解决的问题",
+  "claim1Zh": ["与输入 Claim 1 要素一一对应的中文翻译，若输入无 Claim 1 则返回空数组 []"]
+}
+只输出 JSON，不要解释。`;
+
 export const SCENE_SYSTEM = `你是 3D 工程演示建模师。请根据美国专利的标题、摘要与权利要求，
 设计一个"示意性"的 3D 原理演示模型，严格输出符合 PatentSceneSpec v1.0 的 JSON。
 

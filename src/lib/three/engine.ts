@@ -305,7 +305,11 @@ export class PatentSceneEngine {
 
   /* ---------------------------- 姿态计算 ---------------------------- */
   private tmpM = new THREE.Matrix4();
+  private tmpT = new THREE.Matrix4();
+  private tmpTi = new THREE.Matrix4();
   private tmpV = new THREE.Vector3();
+  private tmpBasePos = new THREE.Vector3();
+  private tmpPivot = new THREE.Vector3();
   private tmpQ = new THREE.Quaternion();
 
   private animValue(a: AnimationSpec, p: number) {
@@ -319,43 +323,42 @@ export class PatentSceneEngine {
     const p = this.progress;
     for (const n of this.parts.values()) {
       const M = n.group.matrix.copy(n.baseMatrix);
-      const basePos = new THREE.Vector3().setFromMatrixPosition(n.baseMatrix);
+      const basePos = this.tmpBasePos.setFromMatrixPosition(n.baseMatrix);
       for (const a of n.anims) {
         const v = this.animValue(a, p);
         const axis = this.tmpV.set(...a.axis);
         if (axis.lengthSq() < 1e-9) continue;
         axis.normalize();
-        const pivot = a.pivot ? new THREE.Vector3(...a.pivot) : basePos;
+        const pivot = a.pivot ? this.tmpPivot.set(...a.pivot) : basePos;
         switch (a.type) {
           case "translate":
             M.premultiply(this.tmpM.makeTranslation(axis.x * v, axis.y * v, axis.z * v));
             break;
           case "rotate": {
             this.tmpQ.setFromAxisAngle(axis, v * DEG);
-            const R = new THREE.Matrix4().makeRotationFromQuaternion(this.tmpQ);
-            const T = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z);
-            const Ti = new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z);
-            M.premultiply(Ti).premultiply(R).premultiply(T);
+            this.tmpM.makeRotationFromQuaternion(this.tmpQ);
+            this.tmpT.makeTranslation(pivot.x, pivot.y, pivot.z);
+            this.tmpTi.makeTranslation(-pivot.x, -pivot.y, -pivot.z);
+            M.premultiply(this.tmpTi).premultiply(this.tmpM).premultiply(this.tmpT);
             break;
           }
           case "flex":
           case "scale": {
-            const S = new THREE.Matrix4();
-            if (a.type === "scale") S.makeScale(v, v, v);
+            if (a.type === "scale") this.tmpM.makeScale(v, v, v);
             else {
               // S = I + (s-1)·a·aᵀ
               const k = v - 1;
               const { x, y, z } = axis;
-              S.set(
+              this.tmpM.set(
                 1 + k * x * x, k * x * y, k * x * z, 0,
                 k * y * x, 1 + k * y * y, k * y * z, 0,
                 k * z * x, k * z * y, 1 + k * z * z, 0,
                 0, 0, 0, 1,
               );
             }
-            const T = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z);
-            const Ti = new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z);
-            M.premultiply(Ti).premultiply(S).premultiply(T);
+            this.tmpT.makeTranslation(pivot.x, pivot.y, pivot.z);
+            this.tmpTi.makeTranslation(-pivot.x, -pivot.y, -pivot.z);
+            M.premultiply(this.tmpTi).premultiply(this.tmpM).premultiply(this.tmpT);
             break;
           }
         }
@@ -492,6 +495,10 @@ export class PatentSceneEngine {
   setExplode(f: number) {
     this.explode = THREE.MathUtils.clamp(f, 0, 1);
     this.applyPose();
+    if (this.sectionEnabled) {
+      this.computeBounds();
+      this.updateSectionPlane();
+    }
   }
   setShellTransparent(on: boolean) {
     this.shellTransparent = on;

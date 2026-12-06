@@ -3,7 +3,7 @@ import { aiEnabled, aiKeyName, patentSource } from "./config";
 import { errMsg } from "./http";
 import { TwoLevelCache, dedupe } from "./cache";
 import { AIError } from "./ai/core";
-import { analyzeImage, compareWithAI, generateSceneWithAI, rerankWithAI } from "./ai/tasks";
+import { analyzeImage, compareWithAI, enrichPatentWithAI, generateSceneWithAI, rerankWithAI, type PatentEnrichment } from "./ai/tasks";
 import { patentsViewSource } from "./patents/patentsview";
 import { serpApiSource } from "./patents/serpapi";
 import type { PatentSource } from "./patents/source";
@@ -133,17 +133,51 @@ export async function runSearch(input: { analysis: ImageAnalysis; demoId?: strin
 /* ------------------------------------------------------------------ */
 /* 专利详情                                                             */
 /* ------------------------------------------------------------------ */
-export async function getPatent(number: string): Promise<{ patent: PatentRecord | null; warnings: string[] }> {
+const patentZhCache = new TwoLevelCache<PatentEnrichment>("patent-zh");
+
+export async function getPatent(
+  number: string,
+  opts?: { enrich?: boolean },
+): Promise<{ patent: PatentRecord | null; warnings: string[] }> {
   const warnings: string[] = [];
   const demo = findDemoPatent(number);
   if (demo) return { patent: demo, warnings };
   const src = liveSource();
   if (!src) return { patent: null, warnings: ["Demo 模式仅内置少量专利；配置 PATENTSVIEW_API_KEY 后可查看任意美国专利。"] };
+  let patent: PatentRecord | null;
   try {
-    return { patent: await src.get(number), warnings };
+    patent = await src.get(number);
   } catch (e) {
     return { patent: null, warnings: [`${src.name} 获取专利失败：${errMsg(e)}`] };
   }
+  if (!patent) return { patent: null, warnings };
+
+  if (opts?.enrich && aiEnabled() && (!patent.titleZh || !patent.principleZh)) {
+    const key = parsePatentNumber(patent.number)?.digits ?? patent.number;
+    const basePatent = patent;
+    try {
+      let zh = await patentZhCache.get(key);
+      if (!zh) {
+        zh = await dedupe(`patent-zh:${key}`, async () => {
+          const out = await enrichPatentWithAI(basePatent);
+          await patentZhCache.set(key, out);
+          return out;
+        });
+      }
+      patent = {
+        ...basePatent,
+        titleZh: basePatent.titleZh || zh.titleZh,
+        principleZh: basePatent.principleZh || zh.principleZh,
+        claim1Elements: basePatent.claim1Elements?.map((el, i) => ({
+          ...el,
+          zh: el.zh || zh.claim1Zh[i] || "",
+        })),
+      };
+    } catch (e) {
+      warnings.push(`AI 中文解读生成失败，已显示英文原文：${describeAIError(e)}`);
+    }
+  }
+  return { patent, warnings };
 }
 
 /* ------------------------------------------------------------------ */
@@ -212,10 +246,12 @@ export async function getScene(number: string): Promise<{ scene: PatentSceneSpec
   return cached ? { scene: cached, source: "cache" } : { scene: null, source: null };
 }
 
-export async function generateScene(number: string) {
+export async function generateScene(number: string, opts?: { force?: boolean }) {
   const warnings: string[] = [];
-  const existing = await getScene(number);
-  if (existing.scene) return { scene: existing.scene, source: existing.source!, warnings };
+  if (!opts?.force) {
+    const existing = await getScene(number);
+    if (existing.scene) return { scene: existing.scene, source: existing.source!, warnings };
+  }
 
   const { patent, warnings: w } = await getPatent(number);
   warnings.push(...w);
@@ -235,6 +271,14 @@ export async function generateScene(number: string) {
     });
     return { scene, source: "ai" as const, warnings };
   } catch (e) {
+    // 强制重新生成失败：保留已有的模型（预置 / 缓存），不要用类别模板覆盖用户正在看的结果
+    if (opts?.force) {
+      const existing = await getScene(number);
+      if (existing.scene) {
+        warnings.push(`重新生成失败，已保留当前模型：${describeAIError(e)}`);
+        return { scene: existing.scene, source: existing.source!, warnings };
+      }
+    }
     warnings.push(`AI 生成 3D 模型失败，已降级为类别模板：${describeAIError(e)}`);
     return { scene: getTemplateScene(patent.number, patent.title, patent.cpc), source: "template" as const, warnings };
   }

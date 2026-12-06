@@ -44,7 +44,7 @@ npm run dev
 | `ANTHROPIC_MODEL` | 模型，默认 `claude-opus-5-5`；也可用 `claude-sonnet-5-5` / `claude-haiku-5-5` | — |
 | `DEEPSEEK_API_KEY` | DeepSeek：同上四项能力（OpenAI 兼容接口） | 同上 |
 | `DEEPSEEK_MODEL` | 文本任务模型，默认 `deepseek-flash`（可选 `deepseek-v4-pro`） | — |
-| `DEEPSEEK_VISION_MODEL` | 看图那一步的模型，须支持图片输入，默认 `deepseek-flash` | — |
+| `DEEPSEEK_VISION_MODEL` | 仅当主模型为纯文本模型（如 `deepseek-v4-pro`）时，看图那一步改用的模型；须支持图片输入，默认 `deepseek-flash` | — |
 | `DEEPSEEK_BASE_URL` | 默认 `https://api.deepseek.com` | — |
 | `PATENTSVIEW_API_KEY` | PatentsView PatentSearch API 检索与详情 | 内置 Demo 专利库（12 件真实专利） |
 | `SERPAPI_API_KEY` | SerpApi Google Patents 适配器（PatentsView 未配置时启用） | — |
@@ -120,7 +120,7 @@ flowchart LR
 AI 调用统一走 `callAIJSON()`（`ai/json.ts`）：按 `AI_PROVIDER` 选择 Provider，负责 Zod 校验、把校验错误回传给模型修复、整体超时；各 Provider 只负责一次补全：
 
 - **Claude**（`ai/anthropic.ts`）：流式请求 + `finalMessage()`、自适应思考、`effort` 分级；服务端拒答回退（`fallbacks: "default"`）仅对 Opus / Sonnet / Fable 开启（Haiku 不支持该参数）；SDK 的类型化错误映射为超时 / 限流 / 鉴权 / 拒答等可读错误。
-- **DeepSeek**（`ai/deepseek.ts`）：OpenAI 兼容 `/chat/completions`，流式 SSE、`response_format: json_object`、思考模式（`effort` 映射为 `reasoning_effort` low / high / max）；含图片的请求自动改用 `DEEPSEEK_VISION_MODEL`（图片以 `image_url` data URL 传入）；401/402/429 等映射为可读错误。
+- **DeepSeek**（`ai/deepseek.ts`）：OpenAI 兼容 `/chat/completions`，流式 SSE、`response_format: json_object`、思考模式（`effort` 映射为 `reasoning_effort`：low / medium → low，high → high，max → max；`none` 关闭思考，用于连接测试）；主模型为纯文本模型（如 `deepseek-v4-pro`）时，含图片的请求自动改用 `DEEPSEEK_VISION_MODEL`（图片以 `image_url` data URL 传入）；401/402/429 等映射为可读错误。
 
 ---
 

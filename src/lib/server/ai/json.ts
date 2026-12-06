@@ -36,7 +36,13 @@ export async function callAIJSON<T>(opts: CallOpts<T>): Promise<T> {
     } catch (e) {
       errors = [`JSON 解析失败: ${e instanceof Error ? e.message : String(e)}`];
     }
-    if (truncated) errors.unshift("输出被 max_tokens 截断，请输出更精简的 JSON");
+    if (truncated) {
+      errors.unshift(
+        text.trim()
+          ? "输出被 max_tokens 截断，请输出更精简的 JSON"
+          : "思考过程或输出耗尽了 max_tokens 导致正文为空，请减少思考并直接输出精简 JSON",
+      );
+    }
 
     if (round === repairRounds) {
       throw new AIError("AI 输出未通过 Schema 校验", "invalid_output", errors.join("; "));

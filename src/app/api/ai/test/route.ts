@@ -23,12 +23,19 @@ export async function POST(req: Request) {
         system: '你是连通性测试。只输出 JSON：{"ok": true}',
         content: [{ type: "text", text: '请输出 JSON：{"ok": true}' }],
         schema: z.object({ ok: z.boolean() }),
-        timeoutMs: 45_000,
-        maxTokens: 2000,
-        effort: "low",
+        timeoutMs: 30_000,
+        maxTokens: 256,
+        effort: "none",
         repairRounds: 0,
       });
-      return Response.json({ ok: true, provider: ai.provider, model: ai.model, ms: Date.now() - t0 });
+      return Response.json({
+        ok: true,
+        provider: ai.provider,
+        model: ai.model,
+        visionModel: ai.visionModel,
+        from: ai.from,
+        ms: Date.now() - t0,
+      });
     } catch (e) {
       const status = e instanceof AIError && e.kind === "auth" ? 401 : 502;
       return Response.json(

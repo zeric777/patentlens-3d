@@ -19,7 +19,7 @@ export interface AITurn {
   content: AIContent[];
 }
 
-export type Effort = "low" | "medium" | "high" | "max";
+export type Effort = "none" | "low" | "medium" | "high" | "max";
 
 export interface CompletionRequest {
   system: string;

@@ -60,18 +60,24 @@ export function SettingsDialog({
   };
 
   async function runTest() {
-    if (!form.key.trim()) {
+    const useServerEnv = !form.key.trim() && !!serverHasKey;
+    if (!form.key.trim() && !useServerEnv) {
       setTest({ status: "fail", text: "请先填写 API Key" });
       return;
     }
     setTest({ status: "running" });
     try {
-      const r = await api<{ ok: boolean; model: string; ms: number }>("/api/ai/test", {
+      const headers: Record<string, string> = useServerEnv
+        ? { "x-ai-provider": form.provider, ...(form.model.trim() ? { "x-ai-model": form.model.trim() } : {}) }
+        : aiHeaders(form);
+      const r = await api<{ ok: boolean; model: string; visionModel?: string; from?: "browser" | "env"; ms: number }>("/api/ai/test", {
         method: "POST",
-        headers: aiHeaders(form),
-        timeoutMs: 60_000,
+        headers,
+        timeoutMs: 45_000,
       });
-      setTest({ status: "ok", text: `连接成功 · ${r.model} · ${(r.ms / 1000).toFixed(1)}s` });
+      const via = r.from === "env" ? "（.env.local）" : "";
+      const visionNote = r.visionModel && r.visionModel !== r.model ? ` · 视觉 ${r.visionModel}` : "";
+      setTest({ status: "ok", text: `连接成功${via} · ${r.model}${visionNote} · ${(r.ms / 1000).toFixed(1)}s` });
     } catch (e) {
       const msg = e instanceof ApiClientError ? `${e.message}${e.detail ? `：${e.detail}` : ""}` : String(e);
       setTest({ status: "fail", text: msg });

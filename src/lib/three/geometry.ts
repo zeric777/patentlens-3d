@@ -84,37 +84,40 @@ export function buildGeometry(g: GeometrySpec): THREE.BufferGeometry {
       return new THREE.TubeGeometry(curve, g.tubularSegments ?? Math.max(32, g.points.length * 16), g.radius, 12, g.closed ?? false);
     }
     case "curvedTube": {
-      const a0 = g.startAngle * DEG;
-      const a1 = g.endAngle * DEG;
+      const a0 = Math.min(g.startAngle, g.endAngle) * DEG;
+      const a1 = Math.max(g.startAngle, g.endAngle) * DEG;
+      const arc = Math.max(1e-3, a1 - a0);
       if (g.width && g.thickness) {
-        return centeredExtrude(
-          annulusSector(g.bendRadius + g.thickness / 2, g.bendRadius - g.thickness / 2, a0, a1),
-          g.width,
-          0,
-          64,
-        );
+        const inner = Math.max(0.2, g.bendRadius - g.thickness / 2);
+        const outer = Math.max(inner + 0.2, g.bendRadius + g.thickness / 2);
+        return centeredExtrude(annulusSector(outer, inner, a0, a0 + arc), g.width, 0, 64);
       }
-      const geo = new THREE.TorusGeometry(g.bendRadius, g.tubeRadius ?? 2, 16, 72, a1 - a0);
+      const geo = new THREE.TorusGeometry(g.bendRadius, g.tubeRadius ?? 2, 16, 72, arc);
       geo.rotateZ(a0);
       return geo;
     }
     case "cClip": {
+      const inner = Math.min(g.innerRadius, g.outerRadius - 0.2);
+      const outer = Math.max(g.outerRadius, inner + 0.2);
       const half = (g.gapAngle * DEG) / 2;
       const a0 = -Math.PI / 2 + half;
       const a1 = (3 * Math.PI) / 2 - half;
-      return centeredExtrude(annulusSector(g.outerRadius, g.innerRadius, a0, a1), g.width, 0, 48);
+      return centeredExtrude(annulusSector(outer, inner, a0, a1), g.width, 0, 48);
     }
     case "gear": {
-      const shape = gearShape(g.teeth, g.radius, g.toothDepth, !!g.ratchet);
-      if (g.boreRadius && g.boreRadius > 0) {
+      const depth = Math.min(g.toothDepth, g.radius * 0.8);
+      const shape = gearShape(g.teeth, g.radius, depth, !!g.ratchet);
+      const maxBore = Math.max(0, g.radius - depth - 0.2);
+      if (g.boreRadius && g.boreRadius > 0 && maxBore > 0) {
         const hole = new THREE.Path();
-        hole.absarc(0, 0, g.boreRadius, 0, Math.PI * 2, true);
+        hole.absarc(0, 0, Math.min(g.boreRadius, maxBore), 0, Math.PI * 2, true);
         shape.holes.push(hole);
       }
       return centeredExtrude(shape, g.thickness, 0, 8);
     }
     case "rack": {
-      const { length: L, teeth: n, height: h, width: w, toothDepth: d } = g;
+      const { length: L, teeth: n, height: h, width: w } = g;
+      const d = Math.min(g.toothDepth, h * 0.85);
       const s = new THREE.Shape();
       const baseTop = h - d;
       const pitch = L / n;

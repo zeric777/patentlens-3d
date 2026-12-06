@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, postJson, ApiClientError } from "@/lib/client/api";
 import { loadSession } from "@/lib/client/session";
+import { SETTINGS_EVENT } from "@/lib/client/settings";
 import type { PatentSceneSpec } from "@/lib/scene/schema";
 import type { Comparison, PatentRecord, SearchSession } from "@/lib/types";
 
@@ -75,35 +76,75 @@ function Workbench({ patentNumber, sid }: { patentNumber: string; sid: string | 
   // 专利元数据 + 3D 场景
   useEffect(() => {
     let alive = true;
-    api<{ patent: PatentRecord }>(`/api/patent/${encodeURIComponent(patentNumber)}`)
+    const fetchSceneState = () =>
+      api<{ scene: PatentSceneSpec | null; source: SceneSource; aiEnabled: boolean }>(`/api/scene?number=${encodeURIComponent(patentNumber)}`)
+        .then((r) => {
+          if (!alive) return;
+          setScene((prev) => prev ?? r.scene);
+          setSceneSource((prev) => prev ?? r.source);
+          setAiEnabled(r.aiEnabled);
+        })
+        .catch((e) => alive && setSceneErr(errText(e)))
+        .finally(() => alive && setSceneLoading(false));
+
+    const patentUrl = `/api/patent/${encodeURIComponent(patentNumber)}`;
+    // 中文解读（AI 翻译标题 / 原理 / Claim 1）单独请求：先显示英文原文，译好后再补上，避免详情页被 AI 调用卡住
+    let latest: PatentRecord | null = null;
+    const needsZh = (p: PatentRecord | null) => !!p && p.source !== "demo" && (!p.titleZh || !p.principleZh);
+    const fetchEnrichment = () => {
+      if (!needsZh(latest)) return;
+      api<{ patent: PatentRecord }>(`${patentUrl}?enrich=1`, { timeoutMs: 120_000 })
+        .then((r) => {
+          if (!alive) return;
+          latest = r.patent;
+          setPatent(r.patent);
+        })
+        .catch(() => {
+          /* 中文解读失败不影响英文原文展示 */
+        });
+    };
+
+    api<{ patent: PatentRecord }>(patentUrl)
       .then((r) => {
         if (!alive) return;
+        latest = r.patent;
         setPatent(r.patent);
         void loadCompare();
+        fetchEnrichment();
       })
       .catch((e) => alive && setPatentErr(errText(e)));
-    api<{ scene: PatentSceneSpec | null; source: SceneSource; aiEnabled: boolean }>(`/api/scene?number=${encodeURIComponent(patentNumber)}`)
-      .then((r) => {
-        if (!alive) return;
-        setScene(r.scene);
-        setSceneSource(r.source);
-        setAiEnabled(r.aiEnabled);
-      })
-      .catch((e) => alive && setSceneErr(errText(e)))
-      .finally(() => alive && setSceneLoading(false));
+    void fetchSceneState();
+
+    // 浏览器「设置」更新 Key/模型后，实时刷新 aiEnabled、结构对比与中文解读，无需手动刷新页面
+    const onSettingsChange = () => {
+      void fetchSceneState();
+      void loadCompare();
+      fetchEnrichment();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key?.startsWith("patentlens.ai-settings")) onSettingsChange();
+    };
+    window.addEventListener(SETTINGS_EVENT, onSettingsChange);
+    window.addEventListener("storage", onStorage);
     return () => {
       alive = false;
+      window.removeEventListener(SETTINGS_EVENT, onSettingsChange);
+      window.removeEventListener("storage", onStorage);
     };
   }, [patentNumber, loadCompare]);
 
-  async function generate() {
+  async function generate(force = false) {
     setGenerating(true);
     setSceneErr(null);
     setGenElapsed(0);
     const t0 = Date.now();
     const timer = setInterval(() => setGenElapsed(Math.round((Date.now() - t0) / 1000)), 500);
     try {
-      const r = await postJson<{ scene: PatentSceneSpec; source: SceneSource; warnings: string[] }>("/api/scene", { number: patentNumber }, 320_000);
+      const r = await postJson<{ scene: PatentSceneSpec; source: SceneSource; warnings: string[] }>(
+        "/api/scene",
+        { number: patentNumber, ...(force ? { force: true } : {}) },
+        320_000,
+      );
       setScene(r.scene);
       setSceneSource(r.source);
       setSceneWarnings(r.warnings);
@@ -141,10 +182,20 @@ function Workbench({ patentNumber, sid }: { patentNumber: string; sid: string | 
           <span className="text-sub">/</span>
           <span className="font-mono font-semibold">{patent?.displayNumber ?? decodeURIComponent(patentNumber)}</span>
           {scene && <SourceBadge source={sceneSource ?? scene.meta.generatedBy} />}
+          {scene && aiEnabled && sceneSource !== "preset" && (
+            <button
+              type="button"
+              onClick={() => generate(true)}
+              disabled={generating || !patent}
+              className="ml-auto rounded-md border border-line bg-panel px-2.5 py-1 text-xs text-sub hover:border-accent hover:text-ink disabled:opacity-50"
+            >
+              {generating ? `重新生成中… ${genElapsed}s` : "↻ 重新生成 3D"}
+            </button>
+          )}
         </div>
         <div className="relative flex-1 min-h-0">
           {scene ? (
-            <SceneViewer key={`${sceneSource}:${scene.meta.patentNumber}:${scene.meta.generatedBy}`} spec={scene} selected={selected} onSelect={onSelect} />
+            <SceneViewer key={`${sceneSource}:${scene.meta.patentNumber}:${scene.meta.generatedBy}:${scene.parts.length}`} spec={scene} selected={selected} onSelect={onSelect} />
           ) : (
             <div className="grid size-full place-items-center rounded-xl border border-line bg-[#eef1f4] bg-blueprint p-6">
               {sceneLoading ? (
@@ -158,7 +209,7 @@ function Workbench({ patentNumber, sid }: { patentNumber: string; sid: string | 
                       : "当前为 Demo 模式（未配置 AI API Key，可在右上角「设置」中填写），将按 CPC 类别载入同类机构的模板演示。"}
                   </p>
                   <button
-                    onClick={generate}
+                    onClick={() => generate(false)}
                     disabled={generating || !patent}
                     className="mt-4 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white hover:brightness-95 disabled:opacity-50"
                   >
@@ -170,6 +221,9 @@ function Workbench({ patentNumber, sid }: { patentNumber: string; sid: string | 
             </div>
           )}
         </div>
+        {sceneErr && scene && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700 break-words">⚠ {sceneErr}</div>
+        )}
         {(sceneWarnings.length > 0 || scene?.meta.notes) && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 space-y-0.5">
             {scene?.meta.notes && <div>ⓘ {scene.meta.notes}</div>}

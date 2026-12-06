@@ -9,7 +9,12 @@ import { AIError, type AIContent, type AIProvider, type Effort } from "./core";
  * - 思考模式：thinking.type=enabled + reasoning_effort（low/high/max）
  * - 流式读取 SSE，避免长输出（3D 场景 JSON）被 HTTP 层超时截断
  */
-const EFFORT: Record<Effort, "low" | "high" | "max"> = { low: "low", medium: "high", high: "high", max: "max" };
+const EFFORT: Record<Exclude<Effort, "none">, "low" | "high" | "max"> = {
+  low: "low",
+  medium: "low",
+  high: "high",
+  max: "max",
+};
 
 type OAIPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
@@ -33,6 +38,11 @@ export const deepseekProvider: AIProvider = {
       ),
     ];
 
+    const thinkingBody =
+      effort === "none"
+        ? { thinking: { type: "disabled" } }
+        : { thinking: { type: "enabled" }, reasoning_effort: EFFORT[effort] };
+
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -47,8 +57,7 @@ export const deepseekProvider: AIProvider = {
             max_tokens: maxTokens,
             stream: true,
             response_format: { type: "json_object" },
-            thinking: { type: "enabled" },
-            reasoning_effort: EFFORT[effort],
+            ...thinkingBody,
           }),
           signal: ctrl.signal,
           cache: "no-store",

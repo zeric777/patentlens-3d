@@ -215,7 +215,10 @@ export default function HomePage() {
             </button>
 
             <div className="mt-5">
-              <div className="text-xs font-medium text-sub">示例图片 · 一键体验</div>
+              <div className="flex flex-wrap items-baseline justify-between gap-1 text-xs">
+                <span className="font-medium text-sub">示例图片 · 一键体验</span>
+                <span className="text-[11px] text-sub/80">示例走预置数据；测试已配置的 DeepSeek / Claude 请上传或粘贴图片</span>
+              </div>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {DEMO_CASES.map((c) => (
                   <button
