@@ -1,11 +1,11 @@
 import "server-only";
-import { config } from "../config";
+import { activeAI } from "../config";
 import { anthropicProvider } from "./anthropic";
 import { deepseekProvider } from "./deepseek";
 import { AIError, extractJson, type AIProvider, type AITurn, type CallOpts } from "./core";
 
 export function getProvider(): AIProvider {
-  return config.aiProvider === "deepseek" ? deepseekProvider : anthropicProvider;
+  return activeAI().provider === "deepseek" ? deepseekProvider : anthropicProvider;
 }
 
 /**

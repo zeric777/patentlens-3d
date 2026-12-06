@@ -1,5 +1,5 @@
 import "server-only";
-import { config } from "../config";
+import { activeAI, config } from "../config";
 import { AIError, type AIContent, type AIProvider, type Effort } from "./core";
 
 /**
@@ -21,7 +21,8 @@ export const deepseekProvider: AIProvider = {
   name: "deepseek",
   async complete({ system, turns, maxTokens, effort, timeoutMs }) {
     const hasImage = turns.some((t) => t.content.some((c) => c.type === "image"));
-    const model = hasImage ? config.deepseekVisionModel : config.deepseekModel;
+    const ai = activeAI();
+    const model = hasImage ? ai.visionModel : ai.model;
     const messages = [
       { role: "system", content: system },
       ...turns.map((t) =>
@@ -39,7 +40,7 @@ export const deepseekProvider: AIProvider = {
       try {
         res = await fetch(`${config.deepseekBaseUrl.replace(/\/$/, "")}/chat/completions`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.deepseekKey}` },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${ai.key}` },
           body: JSON.stringify({
             model,
             messages,

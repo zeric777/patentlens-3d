@@ -1,12 +1,18 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { config } from "../config";
+import { activeAI } from "../config";
 import { AIError, parseImageDataUrl, type AIContent, type AIProvider } from "./core";
 
-let client: Anthropic | null = null;
-function getClient() {
-  if (!client) client = new Anthropic({ apiKey: config.anthropicKey, maxRetries: 2 });
-  return client;
+/** 按 Key 复用客户端（浏览器设置里的 Key 与环境变量 Key 可能不同） */
+const clients = new Map<string, Anthropic>();
+function getClient(apiKey: string) {
+  let c = clients.get(apiKey);
+  if (!c) {
+    if (clients.size >= 20) clients.clear();
+    c = new Anthropic({ apiKey, maxRetries: 2 });
+    clients.set(apiKey, c);
+  }
+  return c;
 }
 
 /**
@@ -28,11 +34,12 @@ function toBlock(c: AIContent): Anthropic.Beta.Messages.BetaContentBlockParam {
 export const anthropicProvider: AIProvider = {
   name: "anthropic",
   async complete({ system, turns, maxTokens, effort, timeoutMs }) {
-    const model = config.anthropicModel;
+    const ai = activeAI();
+    const model = ai.model;
     const fallback = supportsServerFallback(model);
     let msg: Anthropic.Beta.Messages.BetaMessage;
     try {
-      const stream = getClient().beta.messages.stream(
+      const stream = getClient(ai.key).beta.messages.stream(
         {
           model,
           max_tokens: maxTokens,

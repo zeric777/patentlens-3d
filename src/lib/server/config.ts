@@ -1,10 +1,12 @@
 import "server-only";
+import { currentAIOverride, type AIProviderName } from "./ai-settings";
 
 /**
  * 运行模式：
  *  - AI_PROVIDER=anthropic|deepseek 选择 AI 厂商；留空时按已配置的 Key 自动选择（优先 Anthropic）
  *  - 所选厂商未配置 Key → AI 能力走 Demo（预置解析 / 关键词重排 / 预置对比 / 模板 3D）
  *  - 未配置 PATENTSVIEW_API_KEY 且未配置 SERPAPI_API_KEY → 专利数据走内置 Demo 库
+ *  - 网页右上角「设置」中填写的 AI 厂商 / Key / 模型随请求发送，优先于环境变量（见 ai-settings.ts）
  *  - DEMO_MODE=1 可强制全部 Demo
  */
 const anthropicKey = process.env.ANTHROPIC_API_KEY || "";
@@ -35,12 +37,39 @@ export const config = {
   sceneCacheDir: process.env.SCENE_CACHE_DIR || ".cache/scenes",
 };
 
-export const aiEnabled = () =>
-  !config.forceDemo && !!(config.aiProvider === "deepseek" ? config.deepseekKey : config.anthropicKey);
+export interface ActiveAI {
+  provider: AIProviderName;
+  key: string;
+  /** 文本任务模型 */
+  model: string;
+  /** 带图片的请求使用的模型 */
+  visionModel: string;
+  /** 配置来自浏览器设置还是服务端环境变量 */
+  from: "browser" | "env";
+}
+
+/** 当前请求实际生效的 AI 配置：浏览器设置 > 环境变量 */
+export function activeAI(): ActiveAI {
+  const o = currentAIOverride();
+  const provider = o.provider ?? config.aiProvider;
+  const envKey = provider === "deepseek" ? config.deepseekKey : config.anthropicKey;
+  const envModel = provider === "deepseek" ? config.deepseekModel : config.anthropicModel;
+  const model = o.model || envModel;
+  return {
+    provider,
+    key: o.key || envKey,
+    model,
+    visionModel: provider === "deepseek" ? config.deepseekVisionModel : model,
+    from: o.key ? "browser" : "env",
+  };
+}
+
+export const aiEnabled = () => !config.forceDemo && !!activeAI().key;
 /** 当前 AI 厂商使用的（文本）模型名 */
-export const aiModel = () => (config.aiProvider === "deepseek" ? config.deepseekModel : config.anthropicModel);
-/** 所选厂商对应的 Key 名，用于降级提示 */
-export const aiKeyName = () => (config.aiProvider === "deepseek" ? "DEEPSEEK_API_KEY" : "ANTHROPIC_API_KEY");
+export const aiModel = () => activeAI().model;
+/** 降级提示里告诉用户去哪里填 Key */
+export const aiKeyName = () =>
+  `${activeAI().provider === "deepseek" ? "DeepSeek" : "Claude"} API Key（可在右上角「设置」中填写）`;
 export const patentSource = (): "patentsview" | "serpapi" | "demo" => {
   if (config.forceDemo) return "demo";
   if (config.patentsViewKey) return "patentsview";

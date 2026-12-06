@@ -18,7 +18,15 @@ npm run dev          # http://localhost:3000
 
 要求 Node.js ≥ 20.9。打开首页后点击任一「示例图片」即可走完整流程。
 
-### 接入真实服务（可选）
+### 接入 AI（推荐：直接在网页里填）
+
+打开网页后点右上角 **设置**：选择 DeepSeek 或 Claude，粘贴 API Key，可先点「测试连接」，再保存。
+
+- Key 只保存在当前浏览器的 localStorage，随请求以请求头（`x-ai-provider` / `x-ai-key` / `x-ai-model`）发给本站服务端，仅在该请求内生效，服务端不落盘、不打日志。
+- 网页设置优先于下面的环境变量；网页里留空则使用环境变量中的 Key。
+- 右上角「AI」徽章显示当前生效的模型。
+
+### 接入真实服务（环境变量方式，可选）
 
 ```bash
 cp .env.example .env.local

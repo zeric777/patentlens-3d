@@ -155,7 +155,7 @@ function Workbench({ patentNumber, sid }: { patentNumber: string; sid: string | 
                   <p className="mt-2 text-sm text-sub">
                     {aiEnabled
                       ? "由 AI 阅读专利摘要与权利要求，按 PatentSceneSpec Schema 生成 3D 装配 JSON（经 Zod 校验与缓存），约需 1–3 分钟。"
-                      : "当前为 Demo 模式（未配置 AI API Key），将按 CPC 类别载入同类机构的模板演示。"}
+                      : "当前为 Demo 模式（未配置 AI API Key，可在右上角「设置」中填写），将按 CPC 类别载入同类机构的模板演示。"}
                   </p>
                   <button
                     onClick={generate}

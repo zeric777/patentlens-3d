@@ -1,4 +1,5 @@
 "use client";
+import { aiHeaders } from "./settings";
 
 export class ApiClientError extends Error {
   constructor(
@@ -21,7 +22,7 @@ export async function api<T>(url: string, init: RequestInit & { timeoutMs?: numb
     const res = await fetch(url, {
       ...rest,
       signal: ctrl.signal,
-      headers: { "Content-Type": "application/json", ...(rest.headers ?? {}) },
+      headers: { "Content-Type": "application/json", ...aiHeaders(), ...(rest.headers ?? {}) },
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiClientError(data.error ?? `请求失败 (${res.status})`, res.status, data.detail);

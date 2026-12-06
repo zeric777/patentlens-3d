@@ -1,14 +1,22 @@
 import { connection } from "next/server";
-import { aiEnabled, aiModel, config, patentSource } from "@/lib/server/config";
+import { activeAI, aiEnabled, config, patentSource } from "@/lib/server/config";
+import { withAI } from "@/lib/server/ai-settings";
 
-/** 运行模式探针（不泄露任何密钥）；connection() 保证按请求读取环境变量而非构建时固化 */
-export async function GET() {
+/** 运行模式探针（不返回任何密钥）；connection() 保证按请求读取环境变量而非构建时固化 */
+export async function GET(req: Request) {
   await connection();
-  return Response.json({
-    ai: aiEnabled() ? "live" : "demo",
-    provider: aiEnabled() ? config.aiProvider : null,
-    model: aiEnabled() ? aiModel() : null,
-    patents: patentSource(),
-    forceDemo: config.forceDemo,
+  return withAI(req, async () => {
+    const live = aiEnabled();
+    const ai = activeAI();
+    return Response.json({
+      ai: live ? "live" : "demo",
+      provider: live ? ai.provider : null,
+      model: live ? ai.model : null,
+      aiFrom: live ? ai.from : null,
+      /** 服务端环境变量里是否已配置各厂商 Key（只给布尔值） */
+      serverKeys: { anthropic: !!config.anthropicKey, deepseek: !!config.deepseekKey },
+      patents: patentSource(),
+      forceDemo: config.forceDemo,
+    });
   });
 }
